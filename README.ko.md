@@ -2,8 +2,7 @@
 
 [English](README.md) | **한국어**
 
-[![npm](https://img.shields.io/npm/v/roi-reflex-controller)](https://www.npmjs.com/package/roi-reflex-controller)
-[![license](https://img.shields.io/npm/l/roi-reflex-controller)](./LICENSE)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
 Windows 데스크톱 자동화를 위해 **ROI 기반 시각 반사 신경**과 선택적인 **고수준 시각 추론**을 결합한 안전하고 저지연인 TypeScript 제어 코어입니다.
 

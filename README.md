@@ -2,8 +2,7 @@
 
 **English** | [한국어](README.ko.md)
 
-[![npm](https://img.shields.io/npm/v/roi-reflex-controller)](https://www.npmjs.com/package/roi-reflex-controller)
-[![license](https://img.shields.io/npm/l/roi-reflex-controller)](./LICENSE)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
 A safe, low-latency TypeScript control core that combines **ROI-based visual reflexes** with optional **high-level visual reasoning** for Windows desktop automation.
 
