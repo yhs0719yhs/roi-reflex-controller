@@ -42,7 +42,8 @@
     "build": "tsc -p tsconfig.json",
     "check": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "prepack": "npm run check && npm run build"
+    "prepack": "npm run check && npm run build",
+    "example:grok": "npx --yes tsx examples/grok-vision-reasoner.ts"
   },
   "publishConfig": {
     "access": "public"

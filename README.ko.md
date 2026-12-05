@@ -124,6 +124,50 @@ await controller.tick();
 
 안티치트 우회, 경쟁상 이득을 위한 게임 자동화, 동의 없는 원격 제어에는 이 프로젝트를 사용하지 마세요. 이 프로젝트는 명시적으로 허가받은 접근성 보조, QA 자동화, 오프라인 샌드박스, 본인이 소유하거나 제어 권한이 있는 앱의 테스트를 위해 설계되었습니다.
 
+## Grok Vision 추론기
+
+`GrokHighLevelReasoner`는 xAI의 Grok Vision 모델을 `POST /v1/chat/completions`로 호출하는 `HighLevelReasoner` 구현입니다. SDK 없이 `fetch`만 사용합니다.
+
+```ts
+import { GrokHighLevelReasoner, ReflexController, type GrokVisionEvidence } from "roi-reflex-controller";
+
+const reasoner = new GrokHighLevelReasoner(); // XAI_API_KEY를 읽습니다
+
+// FrameSource가 payload로 돌려준 것이 추론기의 증거가 됩니다.
+const evidence: GrokVisionEvidence = {
+  images: [{ label: "full_frame", mediaType: "image/png", dataBase64: pngBase64, detail: "high" }],
+  frameWidth: 1920,
+  frameHeight: 1080,
+  notes: ["포그라운드 창: 설정 대화상자"],
+};
+
+const controller = new ReflexController({ goal, frameSource, reflexVision, reasoner, input });
+```
+
+목표, 현재 상태, 활성 ROI, 최근 행동 결과 5개, 이미지를 함께 보내고 장면 이름·신뢰도·사용자 확인 여부·제안 ROI·최대 한 개의 행동을 담은 JSON 하나를 요구합니다. 컨트롤러에 도달하기 전에 모든 필드를 검증합니다.
+
+- 현재 관측에 없는 `targetObjectId`를 가리키거나, 알려진 프레임 밖의 좌표를 쓰거나, 대상·키가 필요한데 주지 않은 행동은 버립니다.
+- 프레임을 벗어난 ROI, 안전하지 않은 id, 6개를 넘는 ROI는 버립니다.
+- 타임아웃, 재시도 소진, 깨진 JSON, 모델 거부는 행동 없는 신뢰도 0 응답으로 끝납니다. 그러면 컨트롤러의 불확실성이 1이 되어 `ActionGate`가 입력을 차단합니다.
+- 모델이 말한 위험도와 `needUserConfirmation`은 낮추지 않으며, 행동 id는 틱이 바뀌어도 같게 유지해 안전 게이트의 반복 행동 제한이 계속 동작합니다.
+
+| 옵션 | 기본값 | 설명 |
+|---|---|---|
+| `apiKey` | `XAI_API_KEY` | 둘 다 없으면 생성자에서 예외 |
+| `model` | `grok-4.7` | 이미지 입력을 받는 Grok 모델 |
+| `timeoutMs` | `20000` | 타임아웃은 프레임이 낡으므로 재시도하지 않음 |
+| `maxRetries` | `1` | 429, 5xx, 네트워크 오류만 |
+| `responseFormat` | `"json_schema"` | 모델이 스키마를 거부하면 `"json_object"` |
+| `maxImages` / `maxImageBytes` | `4` / `6000000` | 전송 전에 제한 |
+
+xAI는 새 연동에 Responses API를 권장합니다. 이 어댑터는 대화 상태를 서버에 남기지 않고 추가 SDK 의존성도 두지 않으려고 상태 없는 chat completions 엔드포인트를 유지합니다. 다른 구현이 필요하면 같은 `HighLevelReasoner` 포트를 대체하면 됩니다.
+
+합성 대화상자를 그려 Grok에 넘기고 안전 게이트가 무엇을 허용했는지 출력하는 데모:
+
+```bash
+XAI_API_KEY=... npm run example:grok
+```
+
 ## Windows 어댑터 경계
 
 이 라이브러리는 이식 가능한 제어 로직과 OS 의존 구현을 의도적으로 분리합니다.
@@ -132,7 +176,7 @@ await controller.tick();
 |---|---|---|
 | `FrameSource` | `Windows.Graphics.Capture`와 Direct3D 텍스처 | CPU 복사와 UI 스레드 추론을 피함 |
 | `ReflexVision` | DirectML 또는 WinML 기반 소형 GPU 모델 | ROI를 작게 유지하고 탐지 사이에 객체를 추적 |
-| `HighLevelReasoner` | 로컬 또는 원격 비전 언어 모델 | 키 프레임, 크롭, 상태 이력만 전달 |
+| `HighLevelReasoner` | 로컬 또는 원격 비전 언어 모델 (`GrokHighLevelReasoner` 제공) | 키 프레임, 크롭, 상태 이력만 전달 |
 | `InputExecutor` | 승인된 로컬 Windows 입력 브리지 | 대상 창, 권한, 안전 정책 확인 |
 
 ## 개발

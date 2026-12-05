@@ -124,6 +124,50 @@ await controller.tick();
 
 Do not use this project for anti-cheat evasion, competitive game automation, or non-consensual remote control. It is intended for authorised accessibility assistance, QA automation, offline sandboxes, and testing of applications you own or are allowed to control.
 
+## Grok Vision reasoner
+
+`GrokHighLevelReasoner` implements the `HighLevelReasoner` port with xAI's Grok Vision models over `POST /v1/chat/completions`, using plain `fetch` and no SDK.
+
+```ts
+import { GrokHighLevelReasoner, ReflexController, type GrokVisionEvidence } from "roi-reflex-controller";
+
+const reasoner = new GrokHighLevelReasoner(); // reads XAI_API_KEY
+
+// Whatever the FrameSource returns as `payload` is what the reasoner sees as evidence.
+const evidence: GrokVisionEvidence = {
+  images: [{ label: "full_frame", mediaType: "image/png", dataBase64: pngBase64, detail: "high" }],
+  frameWidth: 1920,
+  frameHeight: 1080,
+  notes: ["Focused window: Settings dialog"],
+};
+
+const controller = new ReflexController({ goal, frameSource, reflexVision, reasoner, input });
+```
+
+The adapter sends the goal, the current state, the active ROIs, the last five action results and the images, and asks for one JSON object: scene label, confidence, confirmation flag, proposed ROIs and at most one action. Every field is validated before it reaches the controller:
+
+- an action whose `targetObjectId` is not in the current observation, whose point is outside the known frame, or whose kind needs a target or key it did not provide is dropped;
+- a ROI outside the frame, with an unsafe id, or beyond the six-ROI cap is dropped;
+- a timeout, an exhausted retry, malformed JSON, or a model refusal ends in a zero-confidence response with no action, which raises the controller's uncertainty to 1 so `ActionGate` blocks input;
+- the model's risk level and `needUserConfirmation` are never lowered, and action ids are stable across ticks so the gate's repeated-action limit keeps working.
+
+| Option | Default | Notes |
+|---|---|---|
+| `apiKey` | `XAI_API_KEY` | the constructor throws when neither is set |
+| `model` | `grok-4.7` | any Grok model with image input |
+| `timeoutMs` | `20000` | timeouts are not retried, because the frame goes stale |
+| `maxRetries` | `1` | only for 429, 5xx and network errors |
+| `responseFormat` | `"json_schema"` | use `"json_object"` if a model rejects the schema |
+| `maxImages` / `maxImageBytes` | `4` / `6000000` | bounded before anything is sent |
+
+xAI now recommends the Responses API for new integrations. This adapter keeps the stateless chat completions endpoint, so no conversation state is kept for later turns and there is no extra SDK dependency; anything else that satisfies the `HighLevelReasoner` port can be swapped in.
+
+Run the demo, which renders a synthetic dialog, escalates it to Grok and prints what the safety gate allowed:
+
+```bash
+XAI_API_KEY=... npm run example:grok
+```
+
 ## Windows adapter boundary
 
 This library deliberately separates portable control logic from OS-specific implementations.
@@ -132,7 +176,7 @@ This library deliberately separates portable control logic from OS-specific impl
 |---|---|---|
 | `FrameSource` | `Windows.Graphics.Capture` plus Direct3D textures | Avoid CPU copies and UI-thread inference |
 | `ReflexVision` | Compact GPU model with DirectML or WinML | Keep ROIs small and track objects between detections |
-| `HighLevelReasoner` | Local or remote vision-language model | Send key frames, crops, and state history only |
+| `HighLevelReasoner` | Local or remote vision-language model (`GrokHighLevelReasoner` is included) | Send key frames, crops, and state history only |
 | `InputExecutor` | Approved local Windows input bridge | Verify target window, permissions, and safety policy |
 
 ## Development
